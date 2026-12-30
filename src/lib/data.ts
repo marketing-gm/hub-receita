@@ -19,6 +19,7 @@ import {
   type SellerStats,
 } from "./calc";
 import { productLabel, productIdsFor, buFromProductLine, isQtdPrimary } from "./products";
+import { temLinhaDeVenda } from "./ca/semVenda";
 import { FONTE_PADRAO, type Fonte } from "./fonte";
 
 // ---------------------------------------------------------------------------
@@ -115,7 +116,8 @@ const loadMonthCa = memo(async (year: number, month: number): Promise<CaLinha[] 
           .order("ca_item_id"),
       true
     );
-    return rows.length > 0 ? rows : null;
+    // Mes so com receita sem venda (repasse) nao conta como processado.
+    return temLinhaDeVenda(rows) ? rows : null;
   } catch {
     return null;
   }

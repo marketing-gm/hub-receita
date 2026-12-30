@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { descobrirPendencias } from "@/lib/ca/espelho";
 import { gravarEspelho } from "@/lib/ca/recebido";
 import { normalizarJanela } from "@/lib/ca/normaliza";
+import { aplicarReceitasSemVenda } from "@/lib/ca/semVenda";
 import { supabaseAdmin } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -39,7 +40,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Nao autorizado." }, { status: 401 });
   }
 
-  let corpo: { de?: string; ate?: string; vendas?: unknown[]; itens?: unknown[]; categorias?: unknown[] };
+  let corpo: {
+    de?: string;
+    ate?: string;
+    vendas?: unknown[];
+    itens?: unknown[];
+    categorias?: unknown[];
+    /** Opcional (Jarvis novo): receita recebida que nao e venda. Ver `@/lib/ca/semVenda`. */
+    receitas_sem_venda?: unknown;
+  };
   try {
     corpo = await req.json();
   } catch {
@@ -58,7 +67,19 @@ export async function POST(req: NextRequest) {
     const pend = await descobrirPendencias({ de, ate });
     const norm = await normalizarJanela(de, ate);
 
-    const resumo = { de, ate, espelho, pendenciasDescobertas: pend, normalizacao: norm, ms: Date.now() - t0 };
+    // Receita que nao e venda (repasse da Unicive). Bloco opcional, com janela
+    // propria; um erro aqui fica no resumo e NAO derruba o espelho das vendas.
+    let receitasSemVenda: unknown = null;
+    if (corpo.receitas_sem_venda !== undefined) {
+      try {
+        receitasSemVenda = await aplicarReceitasSemVenda(supabaseAdmin, corpo.receitas_sem_venda);
+      } catch (e) {
+        receitasSemVenda = { erro: (e as Error).message };
+        console.error("receitas sem venda:", (e as Error).message);
+      }
+    }
+
+    const resumo = { de, ate, espelho, pendenciasDescobertas: pend, normalizacao: norm, receitasSemVenda, ms: Date.now() - t0 };
     await supabaseAdmin.from("ca_sync").upsert(
       {
         recurso: "vendas",

@@ -31,6 +31,7 @@ import { categoriaDecide } from "./categoriaReceita";
 import { situacaoConta } from "./config";
 import { lerPorChaves, lerTudo } from "./ler";
 import { LINHAS_VENDEDOR, linhaValida } from "./linhas";
+import { limparLinhasDeVenda } from "./semVenda";
 import { palpitarCategoria } from "./sugestao";
 import { nomeDoCA } from "./nomes";
 import { OVERRIDE_POR_VENDA } from "./overrides";
@@ -540,7 +541,8 @@ export async function normalizarJanela(de: string, ate: string): Promise<Resulta
   // Receita por categoria do Conta Azul. Se a tabela ainda nao existe (SQL
   // ca-03 por rodar), nao derruba o resto da normalizacao: so avisa.
   {
-    const del = await supabaseAdmin.from("ca_linha_receita").delete().gte("sale_date", de).lte("sale_date", ate);
+    // So as linhas de VENDA: a receita sem venda (repasse) tem dona propria, `./semVenda.ts`.
+    const del = await limparLinhasDeVenda(supabaseAdmin, de, ate);
     if (del.error) {
       r.linhaReceitaAusente = true;
       console.error("ca_linha_receita indisponivel:", del.error.message);
